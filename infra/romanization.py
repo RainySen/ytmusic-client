@@ -34,7 +34,7 @@ class LocalRomanizer:
         except Exception:
             log.warning("Romanization failed", exc_info=True)
             return lyrics
-        return Lyrics(tuple(lines), lyrics.synced, lyrics.source)
+        return replace(lyrics, lines=tuple(lines))
 
 
 def load_romanizer() -> LocalRomanizer | None:

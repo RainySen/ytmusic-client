@@ -79,6 +79,19 @@ def _transliterations(root: ET.Element) -> dict[str, str]:
     return lines
 
 
+# and, for some songs, a translation in one language (xml:lang)
+def _translations(root: ET.Element) -> tuple[str, dict[str, str]]:
+    for block in root.iter():
+        if _local(block.tag) != "translation":
+            continue
+        lang = next((value for key, value in block.attrib.items() if key.rsplit("}", 1)[-1] == "lang"), "")
+        lines = {text.get("for"): " ".join("".join(text.itertext()).split())
+                 for text in block if _local(text.tag) == "text" and text.get("for")}
+        if lines:
+            return lang, lines
+    return "", {}
+
+
 def _line_key(paragraph: ET.Element) -> str:
     return next((value for key, value in paragraph.attrib.items() if key.rsplit("}", 1)[-1] == "key"), "")
 
@@ -110,6 +123,7 @@ def parse_ttml(document: str | None, source: str = "") -> Lyrics | None:
         return None
     lines: list[LyricLine] = []
     romanized = _transliterations(root)
+    translation_lang, translated = _translations(root)
     for paragraph in root.iter():
         if _local(paragraph.tag) != "p":
             continue
@@ -131,9 +145,10 @@ def parse_ttml(document: str | None, source: str = "") -> Lyrics | None:
             start, stop, timed = begin, end, ()
         if not text or start is None:
             continue
+        key = _line_key(paragraph)
         lines.append(LyricLine(text, start, stop if stop is not None else start, timed,
-                               romanized.get(_line_key(paragraph), "")))
+                               romanized.get(key, ""), translated.get(key, "")))
     if not lines:
         return None
     lines.sort(key=lambda line: line.time_ms)
-    return Lyrics(tuple(lines), synced=True, source=source)
+    return Lyrics(tuple(lines), synced=True, source=source, translation_lang=translation_lang)

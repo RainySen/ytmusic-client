@@ -271,6 +271,7 @@ class LyricLine:
     end_ms: int = 0
     words: tuple[LyricWord, ...] = ()
     romanization: str = ""
+    translation: str = ""
 
 
 @dataclass(frozen=True)
@@ -278,6 +279,8 @@ class Lyrics:
     lines: tuple[LyricLine, ...]
     synced: bool
     source: str = ""
+    # language of the provider's own translation (Apple), "" if none
+    translation_lang: str = ""
 
     @property
     def texts(self) -> list[str]:
