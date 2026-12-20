@@ -95,6 +95,8 @@ class Settings:
     thumbnail_quality: str = DEFAULT_THUMBNAIL_QUALITY
     thumbnail_cache_limit: int = DEFAULT_THUMBNAIL_CACHE
     romanized_lyrics: bool = True
+    # off by default, it sends the lyric lines to an online service
+    translated_lyrics: bool = False
     announced_version: str = ""
     app_language: str = ""
     theme: str = DEFAULT_THEME
@@ -138,6 +140,7 @@ class Settings:
             thumbnail_quality=_quality(data),
             thumbnail_cache_limit=_choice(data, "thumbnail_cache_limit", THUMBNAIL_CACHE_OPTIONS, DEFAULT_THUMBNAIL_CACHE),
             romanized_lyrics=_flag(data, "romanized_lyrics", True),
+            translated_lyrics=_flag(data, "translated_lyrics", False),
             announced_version=_text(data, "announced_version"),
             app_language=_text(data, "app_language") if _text(data, "app_language") in APP_LANGUAGES else "",
             theme=_theme(data),

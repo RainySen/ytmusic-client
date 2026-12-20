@@ -28,6 +28,7 @@ from infra.pinned_playlists import PinnedPlaylists
 from infra.playlist_repository import LocalPlaylistRepository
 from infra.recent_playlists import RecentPlaylists
 from infra.romanization import LocalRomanizer, available as romanization_available, load_romanizer
+from infra.translation import UnisonTranslator
 from infra.stream_resolver import YtDlpStreamResolver
 from infra.settings_repository import SettingsRepository
 from infra.thumbnail_cache import ThumbnailCache
@@ -189,7 +190,9 @@ def build_services(paths: AppPaths) -> Services:
                                previous_restarts=lambda: settings.settings.previous_restarts)
     navigator = Navigator()
     lyrics = LyricsService(build_lyrics_providers(settings.settings, gateway), browse_runner,
-                           romanizer=build_romanizer(), romanize=settings.settings.romanized_lyrics)
+                           romanizer=build_romanizer(), romanize=settings.settings.romanized_lyrics,
+                           translator=UnisonTranslator(), translate=settings.settings.translated_lyrics,
+                           translation_target=i18n.language)
     lyrics_state = {"key": (settings.settings.lyrics_providers, settings.settings.better_lyrics_key),
                     "romanize": settings.settings.romanized_lyrics}
 
@@ -201,6 +204,7 @@ def build_services(paths: AppPaths) -> Services:
         if current.romanized_lyrics != lyrics_state["romanize"]:
             lyrics_state["romanize"] = current.romanized_lyrics
             lyrics.set_romanize(current.romanized_lyrics)
+        lyrics.set_translate(current.translated_lyrics)
 
     settings.changed.connect(refresh_lyrics)
     auto_state = {"on": settings.settings.auto_queue}

@@ -12,6 +12,7 @@ from domain.models import Lyrics, lyrics_query
 from infra.concurrency import TaskRunner
 from infra.lyrics_providers import LyricsProvider
 from infra.romanization import LocalRomanizer
+from infra.translation import UnisonTranslator
 from infra.ttl_cache import TTLCache
 
 log = logging.getLogger(__name__)
@@ -27,13 +28,17 @@ class LyricsService(QObject):
 
     def __init__(self, providers: list[LyricsProvider], runner: TaskRunner,
                  clock: Callable[[], float] = time.monotonic, romanizer: LocalRomanizer | None = None,
-                 romanize: bool = True):
+                 romanize: bool = True, translator: UnisonTranslator | None = None, translate: bool = False,
+                 translation_target: Callable[[], str] = lambda: ""):
         super().__init__()
         self._providers = list(providers)
         self._runner = runner
         self._clock = clock
         self._romanizer = romanizer
         self._romanize = romanize
+        self._translator = translator
+        self._translate = translate
+        self._translation_target = translation_target
         self._cache = TTLCache()
         self._cooldown: dict[str, float] = {}
         self._lock = threading.Lock()
@@ -48,6 +53,12 @@ class LyricsService(QObject):
     def set_romanize(self, enabled: bool) -> None:
         if enabled != self._romanize:
             self._romanize = enabled
+            self._cache.clear()
+            self.reset.emit()
+
+    def set_translate(self, enabled: bool) -> None:
+        if enabled != self._translate:
+            self._translate = enabled
             self._cache.clear()
             self.reset.emit()
 
@@ -86,9 +97,28 @@ class LyricsService(QObject):
             if found is None:
                 continue
             if found.synced:
-                return self._romanized(found), True
+                return self._enriched(found), True
             fallback = fallback or found
-        return self._romanized(fallback) if fallback else fallback, complete
+        return self._enriched(fallback) if fallback else fallback, complete
+
+    def _enriched(self, lyrics: Lyrics) -> Lyrics:
+        return self._translated(self._romanized(lyrics))
+
+    # the provider's own translation (Apple) wins when it is already in the app language
+    def _translated(self, lyrics: Lyrics) -> Lyrics:
+        target = self._translation_target()
+        if self._translate and lyrics.translation_lang and lyrics.translation_lang.split("-")[0] == target:
+            return lyrics
+        if lyrics.translation_lang or any(line.translation for line in lyrics.lines):
+            lyrics = replace(lyrics, lines=tuple(replace(line, translation="") for line in lyrics.lines),
+                             translation_lang="")
+        if not self._translate or self._translator is None or not target:
+            return lyrics
+        try:
+            return self._translator.enrich(lyrics, target)
+        except Exception:
+            log.warning("Translation failed", exc_info=True)
+            return lyrics
 
     def _romanized(self, lyrics: Lyrics) -> Lyrics:
         if not self._romanize:

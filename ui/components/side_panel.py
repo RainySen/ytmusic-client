@@ -44,6 +44,9 @@ def _tab_qss() -> str:
 LYRICS_TEXT_WIDTH = PANEL_WIDTH - 32 - 44
 LYRICS_FONT_PX = 17
 LYRICS_ACTIVE_FONT_PX = 19
+# translation reads bigger than the original: it is the line most people follow
+LYRICS_TRANSLATION_FONT_PX = 18
+LYRICS_ROMAJI_FONT_PX = 12
 
 
 def _hint_qss() -> str:
@@ -52,6 +55,19 @@ def _hint_qss() -> str:
 
 def _song_key(song):
     return (song.get("videoId"), song.get("title"))
+
+
+# romaji small and muted, translation larger and brighter than the rest
+def _extra_lines(romanization: str, translation: str, active: bool) -> str:
+    html = ""
+    if romanization:
+        html += (f'<br><span style="color:{theme.TEXT_MUTED}; font-size: {LYRICS_ROMAJI_FONT_PX}px;">'
+                 f'{escape(romanization)}</span>')
+    if translation:
+        color = theme.TEXT if active else theme.TEXT_SECONDARY
+        html += (f'<br><span style="color:{color}; font-size: {LYRICS_TRANSLATION_FONT_PX}px; font-weight: 600;">'
+                 f'{escape(translation)}</span>')
+    return html
 
 
 class SidePanel(QWidget):
@@ -288,6 +304,7 @@ class SidePanel(QWidget):
         self._lyric_sung = {}
         self._lyric_active = -1
         self._lyric_romanization = {}
+        self._lyric_translation = {}
         self._plain_lines = {}
         self._plain_active = -1
         return tab
@@ -313,6 +330,7 @@ class SidePanel(QWidget):
                 label.setFont(font)
                 self._lyric_words[index] = (label, line.words)
                 self._lyric_romanization[index] = line.romanization
+                self._lyric_translation[index] = line.translation
                 self._render_lyric(index, lit=0, active=False)
                 item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + 16))
                 self._lyrics.setItemWidget(item, label)
@@ -326,7 +344,7 @@ class SidePanel(QWidget):
             item = QListWidgetItem()
             item.setTextAlignment(Qt.AlignCenter)
             self._lyrics.addItem(item)
-            if not line.romanization:
+            if not line.romanization and not line.translation:
                 item.setText(line.text)
                 continue
             label = QLabel()
@@ -349,6 +367,7 @@ class SidePanel(QWidget):
         self._lyric_sung = {}
         self._lyric_active = -1
         self._lyric_romanization = {}
+        self._lyric_translation = {}
         self._plain_lines = {}
         self._plain_active = -1
 
@@ -356,8 +375,8 @@ class SidePanel(QWidget):
     def _render_plain(self, index, active):
         label, line = self._plain_lines[index]
         color, size = (theme.CHIP_CHECKED, LYRICS_ACTIVE_FONT_PX) if active else (theme.TEXT_MUTED, LYRICS_FONT_PX)
-        label.setText(f'<span style="color:{color}; font-size: {size}px; font-weight: 700;">{escape(line.text)}</span>'
-                      f'<br><span style="color:{theme.TEXT_MUTED}; font-size: 12px;">{escape(line.romanization)}</span>')
+        html = f'<span style="color:{color}; font-size: {size}px; font-weight: 700;">{escape(line.text)}</span>'
+        label.setText(html + _extra_lines(line.romanization, line.translation, active))
 
     def set_lyrics_lines(self, lines):
         self._reset_lyrics()
@@ -405,9 +424,7 @@ class SidePanel(QWidget):
             f'<span style="color:{theme.CHIP_CHECKED if position < lit else dim}">{escape(word.text)}</span>'
             for position, word in enumerate(words))
         html = html.replace("  ", "&nbsp; ")
-        romanization = self._lyric_romanization.get(index, "")
-        if romanization:
-            html += f'<br><span style="color:{theme.TEXT_MUTED}; font-size: 12px;">{escape(romanization)}</span>'
+        html += _extra_lines(self._lyric_romanization.get(index, ""), self._lyric_translation.get(index, ""), active)
         label.setText(html)
 
     def _build_similar_tab(self):
