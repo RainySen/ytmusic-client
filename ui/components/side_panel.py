@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 from core.i18n import t
 from domain.models import Lyrics
 from ui import theme
+from ui.components.chip import Chip
 from ui.components.drop_queue_container import DroppableQueueContainer
 from ui.components.queue_widgets import ImprovedQueueItem
 from ui.components.section_feed import CardsSection, CompactSection
@@ -77,6 +78,7 @@ class SidePanel(QWidget):
     clear_requested = Signal()
     save_requested = Signal()
     auto_queue_toggled = Signal(bool)
+    translate_toggled = Signal(bool)
 
     similar_tab_opened = Signal()
     similar_item_chosen = Signal(dict)
@@ -127,6 +129,16 @@ class SidePanel(QWidget):
         self._stack.setCurrentIndex(index)
         if index == TAB_SIMILAR:
             self.similar_tab_opened.emit()
+
+    def set_translate(self, enabled: bool) -> None:
+        self._translate_button.blockSignals(True)
+        self._translate_button.setChecked(enabled)
+        self._translate_button.blockSignals(False)
+
+    def _on_translate_clicked(self, checked: bool) -> None:
+        # Chip restyles only through setChecked, not on a user click
+        self._translate_button.setChecked(checked)
+        self.translate_toggled.emit(checked)
 
     def set_auto_queue(self, enabled: bool) -> None:
         self._auto_queue_switch.blockSignals(True)
@@ -285,6 +297,12 @@ class SidePanel(QWidget):
         tab = QWidget()
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(16, 12, 16, 8)
+        bar = QHBoxLayout()
+        bar.addStretch()
+        self._translate_button = Chip(t("queue.lyrics.translate"))
+        self._translate_button.clicked.connect(self._on_translate_clicked)
+        bar.addWidget(self._translate_button)
+        layout.addLayout(bar)
         self._lyrics = QListWidget()
         self._lyrics.setObjectName("lyrics_list")
         self._lyrics.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -334,7 +352,10 @@ class SidePanel(QWidget):
                 self._render_lyric(index, lit=0, active=False)
                 item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + 16))
                 self._lyrics.setItemWidget(item, label)
-        self._lyrics_credit.setText(t("queue.lyrics.credit", source=lyrics.source) if lyrics.source else "")
+        translator = "Apple Music" if lyrics.translation_lang else "Unison"
+        credit = ("queue.lyrics.credit_translated" if any(line.translation for line in lyrics.lines)
+                  else "queue.lyrics.credit")
+        self._lyrics_credit.setText(t(credit, source=lyrics.source, translator=translator) if lyrics.source else "")
         self._lyrics_credit.setVisible(bool(lyrics.source))
 
     def _set_lyrics_plain(self, lyrics: Lyrics):

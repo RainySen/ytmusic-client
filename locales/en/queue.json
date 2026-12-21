@@ -8,6 +8,8 @@
   "queue.tab.similar": "Similar",
   "queue.unknown": "Unknown",
   "queue.lyrics.credit": "Lyrics: {source}",
+  "queue.lyrics.translate": "Translate",
+  "queue.lyrics.credit_translated": "Lyrics: {source} · Translation: {translator}",
   "queue.similar.loading": "Loading…",
   "queue.similar.songs": "You might also like",
   "queue.similar.playlists": "Playlists for you",

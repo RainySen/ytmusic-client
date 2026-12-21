@@ -345,8 +345,12 @@ class SettingsDialog(Modal):
         # optional library: hidden when sen-romanizer is not installed
         romanized_row.setVisible(self._romanization_available)
         body.addWidget(romanized_row)
+        self.translated_lyrics = Switch(settings.translated_lyrics)
+        body.addWidget(_row(t("settings.lyrics.translated_title"), t("settings.lyrics.translated_hint"),
+                            self.translated_lyrics))
         body.addWidget(_separator())
         self.romanized_lyrics.toggled.connect(lambda v: self._on_change(romanized_lyrics=v))
+        self.translated_lyrics.toggled.connect(lambda v: self._on_change(translated_lyrics=v))
 
     def _build_cache(self, body) -> None:
         body.addWidget(_title(t("settings.cache.section")))

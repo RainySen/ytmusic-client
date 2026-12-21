@@ -68,6 +68,9 @@ class PlayerPresenter:
             side.set_auto_queue(settings.settings.auto_queue)
             side.auto_queue_toggled.connect(lambda enabled: settings.update(auto_queue=enabled))
             settings.changed.connect(lambda current: side.set_auto_queue(current.auto_queue))
+            side.set_translate(settings.settings.translated_lyrics)
+            side.translate_toggled.connect(lambda enabled: settings.update(translated_lyrics=enabled))
+            settings.changed.connect(lambda current: side.set_translate(current.translated_lyrics))
 
         playback.track_loading.connect(self._on_loading)
         playback.track_started.connect(self._on_started)

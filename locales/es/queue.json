@@ -8,6 +8,8 @@
   "queue.tab.similar": "Similares",
   "queue.unknown": "Desconocido",
   "queue.lyrics.credit": "Letra: {source}",
+  "queue.lyrics.translate": "Traducir",
+  "queue.lyrics.credit_translated": "Letra: {source} · Traducción: {translator}",
   "queue.similar.loading": "Cargando…",
   "queue.similar.songs": "Esto también te va a gustar",
   "queue.similar.playlists": "Playlists para ti",

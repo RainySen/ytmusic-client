@@ -85,6 +85,8 @@
   "settings.lyrics.key_hint": "Sin clave solo responde lo que ya tiene guardado. La entregan sus autores por proyecto.",
   "settings.lyrics.romanized_title": "Romanización (romaji, etc.)",
   "settings.lyrics.romanized_hint": "Muestra una segunda línea con la letra transcrita al alfabeto latino cuando el idioma original no lo usa (japonés, chino, coreano, ruso, griego). Funciona sin conexión con sen-romanizer (diccionarios JMdict y CC-CEDICT, CC BY-SA 4.0). Se aplica a la siguiente letra que se pida.",
+  "settings.lyrics.translated_title": "Traducir letras",
+  "settings.lyrics.translated_hint": "Muestra una línea más con la letra traducida al idioma de la app. Usa la traducción oficial de Apple Music cuando la letra la trae; si no, envía la letra a Unison (traductor de Google) para traducirla. También se activa con el botón Traducir del panel de letras.",
   "settings.lyrics.move_up": "Subir",
   "settings.lyrics.move_down": "Bajar",
   "settings.cache.section": "Caché",

@@ -85,6 +85,8 @@
   "settings.lyrics.key_hint": "Without a key it only returns what it already has cached. Its authors hand out keys per project.",
   "settings.lyrics.romanized_title": "Romanization (romaji, etc.)",
   "settings.lyrics.romanized_hint": "Shows a second line with the lyrics transcribed to the Latin alphabet when the original language does not use it (Japanese, Chinese, Korean, Russian, Greek). Works offline with sen-romanizer (JMdict and CC-CEDICT dictionaries, CC BY-SA 4.0). Applies to the next lyrics requested.",
+  "settings.lyrics.translated_title": "Translate lyrics",
+  "settings.lyrics.translated_hint": "Shows one more line with the lyrics translated into the app language. Uses Apple Music's official translation when the lyrics carry it; otherwise it sends the lyrics to Unison (Google's translator) to translate them. The Translate button in the lyrics panel turns it on too.",
   "settings.lyrics.move_up": "Move up",
   "settings.lyrics.move_down": "Move down",
   "settings.cache.section": "Cache",
