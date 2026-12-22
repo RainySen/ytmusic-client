@@ -1,3 +1,5 @@
+import functools
+
 THEMES = ("classic", "aero", "cyberpunk")
 
 BG = "#0f0f0f"
@@ -113,6 +115,7 @@ def apply(name: str) -> str:
     global _current
     _current = name if name in _TOKENS else "classic"
     globals().update({key.upper(): value for key, value in _TOKENS[_current].items()})
+    _installed_families.cache_clear()
     return _current
 
 
@@ -165,10 +168,21 @@ _FONT_FILES = {"cyberpunk": ("Jersey15.ttf", "Jersey 15")}
 
 
 # installed families only: a missing one makes qt scan every system font on the first text draw (~0.5 s)
-def font_family() -> str:
+def font_family(theme: str | None = None) -> str:
+    return _installed_families(theme or _current)
+
+
+# lyrics ask on every sung word and the font list does not change while running
+@functools.lru_cache(maxsize=None)
+def _installed_families(theme: str) -> str:
     from PySide6.QtGui import QFontDatabase
     installed = set(QFontDatabase.families())
-    return ", ".join(f'"{name}"' for name in _FONTS[_current] if name in installed)
+    return ", ".join(f'"{name}"' for name in _FONTS[theme] if name in installed)
+
+
+# cyberpunk's pixel font lacks many accents (pinyin tones) lyrics use the classic fonts there
+def reading_font_family() -> str:
+    return font_family("classic" if _current == "cyberpunk" else None)
 
 
 def load_fonts() -> None:

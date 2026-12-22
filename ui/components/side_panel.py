@@ -48,6 +48,8 @@ LYRICS_ACTIVE_FONT_PX = 19
 # translation reads bigger than the original: it is the line most people follow
 LYRICS_TRANSLATION_FONT_PX = 18
 LYRICS_ROMAJI_FONT_PX = 12
+# gap between lyric groups that carry romaji or translation
+LYRICS_GROUP_GAP_PX = 24
 
 
 def _hint_qss() -> str:
@@ -58,16 +60,24 @@ def _song_key(song):
     return (song.get("videoId"), song.get("title"))
 
 
+# one block per part
+def _block(html: str, style: str, gap: int = 0) -> str:
+    # double quotes would close the style attribute
+    family = theme.reading_font_family().replace('"', "'")
+    font = f"font-family: {family}; " if family else ""
+    return f'<div style="margin-top: {gap}px; line-height: 120%; {font}{style}">{html}</div>'
+
+
 # romaji small and muted, translation larger and brighter than the rest
 def _extra_lines(romanization: str, translation: str, active: bool) -> str:
     html = ""
     if romanization:
-        html += (f'<br><span style="color:{theme.TEXT_MUTED}; font-size: {LYRICS_ROMAJI_FONT_PX}px;">'
-                 f'{escape(romanization)}</span>')
+        html += _block(escape(romanization),
+                       f"color: {theme.TEXT_MUTED}; font-size: {LYRICS_ROMAJI_FONT_PX}px; font-weight: 400;", 3)
     if translation:
         color = theme.TEXT if active else theme.TEXT_SECONDARY
-        html += (f'<br><span style="color:{color}; font-size: {LYRICS_TRANSLATION_FONT_PX}px; font-weight: 600;">'
-                 f'{escape(translation)}</span>')
+        html += _block(escape(translation),
+                       f"color: {color}; font-size: {LYRICS_TRANSLATION_FONT_PX}px; font-weight: 600;", 6)
     return html
 
 
@@ -350,7 +360,8 @@ class SidePanel(QWidget):
                 self._lyric_romanization[index] = line.romanization
                 self._lyric_translation[index] = line.translation
                 self._render_lyric(index, lit=0, active=False)
-                item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + 16))
+                gap = LYRICS_GROUP_GAP_PX if line.romanization or line.translation else 16
+                item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + gap))
                 self._lyrics.setItemWidget(item, label)
         translator = "Apple Music" if lyrics.translation_lang else "Unison"
         credit = ("queue.lyrics.credit_translated" if any(line.translation for line in lyrics.lines)
@@ -378,7 +389,7 @@ class SidePanel(QWidget):
             self._plain_lines[index] = (label, line)
             # sized while active: the bigger font must fit when the line lights up
             self._render_plain(index, active=True)
-            item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + 16))
+            item.setSizeHint(QSize(LYRICS_TEXT_WIDTH, label.heightForWidth(LYRICS_TEXT_WIDTH) + LYRICS_GROUP_GAP_PX))
             self._render_plain(index, active=False)
             self._lyrics.setItemWidget(item, label)
 
@@ -396,7 +407,7 @@ class SidePanel(QWidget):
     def _render_plain(self, index, active):
         label, line = self._plain_lines[index]
         color, size = (theme.CHIP_CHECKED, LYRICS_ACTIVE_FONT_PX) if active else (theme.TEXT_MUTED, LYRICS_FONT_PX)
-        html = f'<span style="color:{color}; font-size: {size}px; font-weight: 700;">{escape(line.text)}</span>'
+        html = _block(escape(line.text), f"color: {color}; font-size: {size}px; font-weight: 700;")
         label.setText(html + _extra_lines(line.romanization, line.translation, active))
 
     def set_lyrics_lines(self, lines):
@@ -444,7 +455,8 @@ class SidePanel(QWidget):
         html = "".join(
             f'<span style="color:{theme.CHIP_CHECKED if position < lit else dim}">{escape(word.text)}</span>'
             for position, word in enumerate(words))
-        html = html.replace("  ", "&nbsp; ")
+        # the app stylesheet overrides the label font, so the size goes in the html
+        html = _block(html.replace("  ", "&nbsp; "), f"font-size: {LYRICS_FONT_PX}px; font-weight: 700;")
         html += _extra_lines(self._lyric_romanization.get(index, ""), self._lyric_translation.get(index, ""), active)
         label.setText(html)
 
