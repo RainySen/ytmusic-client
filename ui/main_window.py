@@ -351,11 +351,12 @@ class MainWindow(QWidget):
 
     def show_view(self, name):
         changed = name != self._view or not self._pages[name].isVisible()
+        if changed:
+            leaving = self._pages[self._view] if self._view in self._pages else None
+            motion.fade_out_snapshot(leaving if leaving is not None and leaving.isVisible() else self.now_playing_panel)
         self._view = name
         for key, panel in self._pages.items():
             panel.setVisible(key == name)
-        if changed:
-            motion.fade_in(self._pages[name])
         self.now_playing_panel.hide()
         self.side_panel.hide()
         self.player_panel.set_expanded(False)

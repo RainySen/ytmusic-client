@@ -8,6 +8,7 @@ import time
 from collections.abc import Mapping
 
 from PySide6.QtCore import QObject, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,11 @@ class StallWatchdog(QObject):
             where = self._where
             self._beat, self._where = now, None
         if late_s >= self._threshold_s:
-            self._record(late_s * 1000, where or ("(not caught: native code held the ui thread)",))
+            where = where or ("(not caught: native code held the ui thread)",)
+            # hidden window: nobody sees the hitch, keep it apart from the ones that matter
+            if QGuiApplication.applicationState() != Qt.ApplicationActive:
+                where = ("[background]",) + where
+            self._record(late_s * 1000, where)
 
     def check(self) -> None:
         with self._lock:

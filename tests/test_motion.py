@@ -1,4 +1,5 @@
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from ui import motion
@@ -35,14 +36,24 @@ def test_fade_in_never_replaces_an_existing_effect(qapp):
     assert widget.graphicsEffect() is glow
 
 
-def test_switching_pages_fades_the_new_page_in(qapp):
+def test_switching_pages_fades_a_snapshot_of_the_old_page_not_the_live_new_one(qapp, wait_until):
     import qtawesome as qta
+    from PySide6.QtWidgets import QLabel
     from tests.test_presenters import NullThumbnails
     from ui.main_window import MainWindow
     window = MainWindow(NullThumbnails(), qta.icon("fa5s.music"))
     window.show()
+    window.show_view("home")
+    old_page = window.home_panel
+
+    def covers():
+        return [label for label in old_page.parentWidget().findChildren(QLabel, options=Qt.FindDirectChildrenOnly)
+                if isinstance(label.graphicsEffect(), QGraphicsOpacityEffect)]
+
     window.show_view("explore")
-    assert isinstance(window.explore_panel.graphicsEffect(), QGraphicsOpacityEffect)
+    assert window.explore_panel.graphicsEffect() is None
+    assert len(covers()) == 1 and covers()[0].geometry() == old_page.geometry()
+    assert wait_until(lambda: not covers())
     window.deleteLater()
 
 
