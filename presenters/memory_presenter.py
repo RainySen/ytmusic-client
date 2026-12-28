@@ -65,7 +65,8 @@ class MemoryPresenter:
         if memory.working_set_mb() - self._trimmed_to < RETRIM_MARGIN_MB:
             return
         if QApplication.activeWindow() is None or memory.idle_seconds() >= seconds:
-            self.free_now()
+            # window still open: emptying the working set would make it stutter on return
+            self.free_now(empty_working_set=False)
 
     def on_restore(self, view: str, reload: Callable[[], None]) -> None:
         self._reloads[view] = reload
@@ -97,7 +98,7 @@ class MemoryPresenter:
         memory.trim()
         self._trim_timer.start()
 
-    def free_now(self) -> tuple[int, int]:
+    def free_now(self, empty_working_set: bool = True) -> tuple[int, int]:
         before = memory.working_set_mb()
         view = self._window.current_view
         if view != "home":
@@ -109,7 +110,8 @@ class MemoryPresenter:
             self._window.side_panel.release_queue()
         self._window.sidebar.release_rail()
         self._window.thumbnails.clear_memory()
-        memory.trim()
+        if empty_working_set:
+            memory.trim()
         self._trimmed_to = memory.working_set_mb()
         return before, self._trimmed_to
 

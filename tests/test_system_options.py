@@ -483,10 +483,10 @@ def test_memory_presenter_can_start_hidden_and_respects_the_setting(rig, tmp_pat
         def release(self):
             self.released += 1
 
-    service = make_settings(tmp_path, free_memory_seconds=10)
+    service = make_settings(tmp_path, free_memory_seconds=60)
     presenter = rig.keep(MemoryPresenter(rig.window, View(), View(), settings=service))
     presenter.start_hidden()
-    assert presenter._timer.isActive() and presenter._timer.interval() == 10_000
+    assert presenter._timer.isActive() and presenter._timer.interval() == 60_000
     presenter._timer.stop()
     service.update(free_memory=False)
     presenter.start_hidden()

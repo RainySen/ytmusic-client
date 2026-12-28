@@ -22,10 +22,32 @@ class FakeYdl:
         return {"url": "https://audio.example/stream?expire=9999999999", "title": "T"}
 
 
-def test_streams_prefer_the_visionos_client(tmp_path):
-    # tv clients' urls mostly 403 in vlc (yt-dlp 2026.10.x)
-    options = YtDlpStreamResolver(str(tmp_path))._options()
-    assert options["extractor_args"]["youtube"]["player_client"][0] == "visionos"
+def clients(options):
+    return options["extractor_args"]["youtube"]["player_client"]
+
+
+def test_streams_try_visionos_alone_and_keep_the_default_clients_for_fallback_and_session(tmp_path, monkeypatch):
+    resolver = YtDlpStreamResolver(str(tmp_path))
+    assert clients(resolver._options()) == ["visionos"]
+    assert clients(resolver._fallback_ydl().params) == ["visionos", "default"]
+    monkeypatch.setattr(stream_resolver, "available_js_runtimes", lambda: {"node": {}})
+    assert clients(resolver._session_ydl("SID=1").params) == ["visionos", "default"]
+
+
+def test_a_visionos_failure_retries_once_with_the_default_clients(tmp_path):
+    resolver, anonymous, session, used = make(tmp_path)
+    anonymous.error = Exception("ERROR: [youtube] x: Requested format is not available")
+    fallback = FakeYdl()
+    resolver._fallback_ydl = lambda: fallback
+    assert resolver.resolve("odd").url.startswith("https://audio.example")
+    assert len(anonymous.calls) == 1 and len(fallback.calls) == 1 and session.calls == [] and used == []
+
+
+def test_a_working_visionos_never_touches_the_fallback(tmp_path):
+    resolver, anonymous, _, _ = make(tmp_path)
+    anonymous.error = None
+    resolver._fallback_ydl = lambda: pytest.fail("fallback used")
+    assert resolver.resolve("ok").url.startswith("https://audio.example")
 
 
 def make(tmp_path, cookie="SID=abc; __Secure-3PSID=def", remembered=None):
@@ -35,6 +57,7 @@ def make(tmp_path, cookie="SID=abc; __Secure-3PSID=def", remembered=None):
     resolver = YtDlpStreamResolver(str(tmp_path / "cache"), auth_file=str(auth), account_only=remembered)
     anonymous, session, used = FakeYdl(PREMIUM), FakeYdl(), []
     resolver._ydl = lambda: anonymous
+    resolver._fallback_ydl = lambda: anonymous
 
     def session_ydl(header):
         used.append(header)
@@ -50,6 +73,14 @@ def test_premium_songs_retry_with_the_session_and_remember_it(tmp_path):
     assert len(anonymous.calls) == 1 and len(session.calls) == 1 and used == ["SID=abc; __Secure-3PSID=def"]
     resolver.resolve("vp")
     assert len(anonymous.calls) == 1 and len(session.calls) == 2
+
+
+def test_a_bot_check_uses_the_session_but_is_not_remembered_as_premium(tmp_path):
+    resolver, anonymous, session, _ = make(tmp_path)
+    anonymous.error = Exception("ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. Use --cookies")
+    resolver.resolve("song")
+    resolver.resolve("song")
+    assert len(anonymous.calls) == 2 and len(session.calls) == 2
 
 
 def test_remembered_premium_tracks_survive_a_restart_and_skip_the_doomed_attempt(tmp_path):

@@ -319,6 +319,7 @@ class PlaybackService(QObject):
         # googlevideo returns a sporadic 403; a fresh url usually works
         if self._retries < STREAM_RETRIES:
             self._retries += 1
+            log.warning("Audio failed for %s, retrying with a fresh url (%d/%d)", video_id, self._retries, STREAM_RETRIES)
             self._retry_video = video_id
             self._streams.invalidate(video_id)
             self.play_track(song)

@@ -279,7 +279,7 @@ def test_visible_window_is_cleaned_only_while_idle_or_in_the_background(qapp, tm
         presenter = rig.keep(MemoryPresenter(rig.window, home, explore, settings=settings))
         assert presenter._idle_timer.isActive() and presenter._idle_timer.interval() == 60_000
         freed = []
-        monkeypatch.setattr(presenter, "free_now", lambda: freed.append(1))
+        monkeypatch.setattr(presenter, "free_now", lambda **kw: freed.append(kw))
         monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: rig.window))
         monkeypatch.setattr(memory, "idle_seconds", lambda: 5.0)
         presenter._on_idle_tick()
@@ -289,7 +289,8 @@ def test_visible_window_is_cleaned_only_while_idle_or_in_the_background(qapp, tm
         monkeypatch.setattr(memory, "idle_seconds", lambda: 0.0)
         monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: None))
         presenter._on_idle_tick()
-        assert freed == [1, 1]
+        # visible window: drop pages only, never empty the working set
+        assert freed == [{"empty_working_set": False}] * 2
         settings.update(free_memory=False)
         assert not presenter._idle_timer.isActive()
     finally:
@@ -310,7 +311,7 @@ def test_trimming_stops_while_memory_does_not_grow(qapp, tmp_path, monkeypatch):
         freed, trims, usage = [], [], [300]
         monkeypatch.setattr(memory, "working_set_mb", lambda: usage[0])
         monkeypatch.setattr(memory, "trim", lambda: trims.append(1))
-        monkeypatch.setattr(presenter, "free_now", lambda: freed.append(1))
+        monkeypatch.setattr(presenter, "free_now", lambda **_: freed.append(1))
         monkeypatch.setattr(memory, "idle_seconds", lambda: 999.0)
 
         presenter._trimmed_to = usage[0]  # nothing grew since the last trim

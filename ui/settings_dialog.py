@@ -36,8 +36,8 @@ def _rewind_labels() -> dict:
 
 
 def _memory_labels() -> dict:
-    return {10: t("settings.memory.seconds_10"), 20: t("settings.memory.seconds_20"),
-            60: t("settings.memory.minute_1"), 180: t("settings.memory.minutes_3")}
+    return {60: t("settings.memory.minute_1"), 180: t("settings.memory.minutes_3"),
+            300: t("settings.memory.minutes_5"), 600: t("settings.memory.minutes_10")}
 
 
 def _quality_labels() -> dict:

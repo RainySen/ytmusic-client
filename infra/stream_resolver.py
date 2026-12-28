@@ -17,11 +17,14 @@ from infra.secure_store import read_secret_json
 log = logging.getLogger(__name__)
 
 ACCOUNT_MARKERS = ("premium", "sign in to confirm", "members only", "join this channel")
+BOT_CHECK_MARKER = "not a bot"
 JS_RUNTIMES = (("deno", "deno"), ("node", "node"), ("bun", "bun"), ("quickjs", "qjs"))
 COOKIE_DOMAIN = ".youtube.com"
 COOKIE_TTL_S = 365 * 24 * 3600
-# "default" keeps yt-dlp's own clients as fallback
-PLAYER_CLIENTS = ["visionos", "default"]
+# "default" adds ~4 s per song
+PLAYER_CLIENTS = ["visionos"]
+# fallback and premium session only
+FALLBACK_CLIENTS = ["visionos", "default"]
 
 _LEGACY_KEYS = {
     "NO_RUNTIME_MESSAGE": "login.stream.no_runtime",
@@ -77,12 +80,12 @@ class YtDlpStreamResolver:
         importlib.import_module("yt_dlp")
 
     # same runtime everywhere: yt-dlp defaults to deno and caches it as missing
-    def _options(self) -> dict:
+    def _options(self, clients: list[str] = PLAYER_CLIENTS) -> dict:
         return {
             "js_runtimes": available_js_runtimes(),
             "format": "bestaudio/best",
             # newer yt-dlp prefers tv clients whose urls mostly 403 in vlc; visionos needs no js challenge
-            "extractor_args": {"youtube": {"player_client": PLAYER_CLIENTS}},
+            "extractor_args": {"youtube": {"player_client": clients}},
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
@@ -105,6 +108,15 @@ class YtDlpStreamResolver:
             self._local.ydl = ydl
         return ydl
 
+    def _fallback_ydl(self):
+        ydl = getattr(self._local, "fallback", None)
+        if ydl is None:
+            import yt_dlp
+
+            ydl = yt_dlp.YoutubeDL(self._options(FALLBACK_CLIENTS))
+            self._local.fallback = ydl
+        return ydl
+
     # premium-only: account cookies plus a js runtime for the player challenge
     def _session_ydl(self, cookie_header: str):
         cached = getattr(self._local, "session", None)
@@ -115,7 +127,7 @@ class YtDlpStreamResolver:
             raise StreamResolveError(t("login.stream.no_runtime"))
         import yt_dlp
 
-        ydl = yt_dlp.YoutubeDL({**self._options(), "js_runtimes": runtimes})
+        ydl = yt_dlp.YoutubeDL({**self._options(FALLBACK_CLIENTS), "js_runtimes": runtimes})
         for cookie in session_cookies(cookie_header, time.time()):
             ydl.cookiejar.set_cookie(cookie)
         self._local.session = (cookie_header, ydl)
@@ -136,11 +148,14 @@ class YtDlpStreamResolver:
                 info = self._ydl().extract_info(url, download=False)
             except Exception as exc:
                 self._local.ydl = None
-                if not needs_account(exc):
-                    raise StreamResolveError(_short(exc)) from exc
-                self._account_only.add(video_id)
-                log.info("Remembered %s as account-only", video_id)
-                info = self._resolve_with_session(url, exc)
+                if needs_account(exc):
+                    # bot check hits any song and passes; remembering it would mark it premium forever
+                    if BOT_CHECK_MARKER not in str(exc).lower():
+                        self._account_only.add(video_id)
+                        log.info("Remembered %s as account-only", video_id)
+                    info = self._resolve_with_session(url, exc)
+                else:
+                    info = self._resolve_with_fallback(url, exc)
         stream_url = (info or {}).get("url")
         if not stream_url:
             raise StreamResolveError(t("login.stream.no_url"))
@@ -150,6 +165,14 @@ class YtDlpStreamResolver:
             title=info.get("title") or t("login.stream.unknown_title"),
             expires_at=expiry_from_url(stream_url),
         )
+
+    def _resolve_with_fallback(self, url: str, first: Exception) -> dict:
+        log.info("visionos failed, retrying with yt-dlp's default clients: %s (%s)", url, _short(first))
+        try:
+            return self._fallback_ydl().extract_info(url, download=False)
+        except Exception as exc:
+            self._local.fallback = None
+            raise StreamResolveError(_short(exc)) from exc
 
     def _resolve_with_session(self, url: str, first: Exception | None) -> dict:
         cookie_header = self._cookie_header()
